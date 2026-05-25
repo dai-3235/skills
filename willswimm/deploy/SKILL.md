@@ -1,7 +1,7 @@
 ---
 name: deploy
-description: Deploy WillSwim services — frontend (Vercel), backend API (Fly.io), or both. Use when the user asks to deploy, ship, push to production, or redeploy.
-allowed-tools: Bash(bash *), Read, Edit, Write
+description: Deploy WillSwim services and manage custom domains — frontend (Vercel), backend API (Fly.io), DNS (Porkbun). Use when the user asks to deploy, ship, push to production, redeploy, or manage domains/DNS.
+allowed-tools: Bash(bash *), Bash(curl *), Bash(dig *), Read, Edit, Write
 ---
 
 Deploy WillSwim services to production.
@@ -9,12 +9,14 @@ Deploy WillSwim services to production.
 Credentials are stored in Claude's global settings at `~/.claude/settings.json` under `env`:
 - `SUPABASE_DB_PASSWORD` — database password
 - `SUPABASE_ACCESS_TOKEN` — Supabase management API token
+- `PORKBUN_API_KEY` — Porkbun DNS API key
+- `PORKBUN_SECRET_KEY` — Porkbun DNS secret key
 
 ## Architecture
 
 | Service | Platform | URL |
 |---|---|---|
-| Frontend (Next.js 16) | Vercel | https://frontend-flax-nine-75.vercel.app |
+| Frontend (Next.js 16) | Vercel | https://willswim.io (also: willswim.us, www.willswim.io, www.willswim.us) |
 | Backend API (Go/chi) | Fly.io | https://willswim-api.fly.dev |
 | Database (Postgres 17) | Supabase Pro | db.ripdmnbhzmzrqtworgud.supabase.co |
 | Auth | Supabase Auth | Email OTP (currently) |
@@ -31,7 +33,7 @@ Credentials are stored in Claude's global settings at `~/.claude/settings.json` 
 - `NEXT_PUBLIC_SUPABASE_URL` = `https://ripdmnbhzmzrqtworgud.supabase.co`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = `sb_publishable_pMSd0wC6Wm02AThhxIM_pg_opQd3qn3`
 - `NEXT_PUBLIC_API_URL` = `https://willswim-api.fly.dev/api/v1` (MUST include `/api/v1` — frontend appends paths like `/swimmers/search` directly)
-- `NEXT_PUBLIC_SITE_URL` = `https://frontend-flax-nine-75.vercel.app`
+- `NEXT_PUBLIC_SITE_URL` = `https://willswim.io`
 
 ### Fly.io (backend)
 - `DATABASE_URL` — set as Fly secret, connects to Supabase Postgres (URL-encode the password when constructing the URL)
@@ -84,7 +86,7 @@ cd /Users/zhixiadai/work/willswimm && supabase db push --linked
 
 1. Backend health: `curl -s https://willswim-api.fly.dev/api/v1/health` → `{"status":"ok"}`
 2. Backend data: `curl -s "https://willswim-api.fly.dev/api/v1/swimmers/search?q=will+dai"` → should return Will Dai, SRVA
-3. Frontend: `curl -s -o /dev/null -w "%{http_code}" https://frontend-flax-nine-75.vercel.app/` → `200`
+3. Frontend: `curl -s -o /dev/null -w "%{http_code}" https://willswim.io/` → `200`
 4. Reference data: `curl -s https://willswim-api.fly.dev/api/v1/reference/events` → 53 events
 
 ## Key Files
@@ -108,6 +110,48 @@ cd /Users/zhixiadai/work/willswimm && supabase db push --linked
 - **Supabase migrations fail on FK**: Migrations referencing events/standard_sets fail if those tables are empty. Earlier migrations populate them, but if DB was reset, seed data must be inserted first.
 - **Backend build fails**: Check `go.mod` version matches Dockerfile (`golang:1.26-alpine`).
 - **CORS issues**: Backend CORS is set to `*` in `backend/internal/api/server.go`.
+
+## Custom Domains
+
+Primary domain: `willswim.io` (canonical)
+Registrar: Porkbun (API keys in Claude global settings: `PORKBUN_API_KEY`, `PORKBUN_SECRET_KEY`)
+
+| Domain | Type | Behavior |
+|---|---|---|
+| willswim.io | A → 76.76.21.21 | Primary (serves site) |
+| www.willswim.io | CNAME → cname.vercel-dns.com | 301 redirect → willswim.io |
+| willswim.us | A → 76.76.21.21 | 301 redirect → willswim.io |
+| www.willswim.us | CNAME → cname.vercel-dns.com | 301 redirect → willswim.io |
+
+### Porkbun DNS API
+
+Base URL: `https://api.porkbun.com/api/json/v3`
+
+All requests are POST with JSON body containing `apikey` and `secretapikey` from env vars `$PORKBUN_API_KEY` and `$PORKBUN_SECRET_KEY`.
+
+```bash
+# List records
+curl -s -X POST https://api.porkbun.com/api/json/v3/dns/retrieve/<domain> \
+  -H "Content-Type: application/json" \
+  -d "{\"apikey\":\"$PORKBUN_API_KEY\",\"secretapikey\":\"$PORKBUN_SECRET_KEY\"}"
+
+# Create record
+curl -s -X POST https://api.porkbun.com/api/json/v3/dns/create/<domain> \
+  -H "Content-Type: application/json" \
+  -d "{\"apikey\":\"$PORKBUN_API_KEY\",\"secretapikey\":\"$PORKBUN_SECRET_KEY\",\"type\":\"A\",\"content\":\"76.76.21.21\",\"name\":\"\",\"ttl\":\"600\"}"
+
+# Delete record
+curl -s -X POST https://api.porkbun.com/api/json/v3/dns/delete/<domain>/<record_id> \
+  -H "Content-Type: application/json" \
+  -d "{\"apikey\":\"$PORKBUN_API_KEY\",\"secretapikey\":\"$PORKBUN_SECRET_KEY\"}"
+```
+
+### Verify DNS
+
+```bash
+dig willswim.io A +short        # → 76.76.21.21
+dig www.willswim.io CNAME +short # → cname.vercel-dns.com
+```
 
 ## Cost Summary
 
