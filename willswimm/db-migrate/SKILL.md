@@ -6,12 +6,15 @@ allowed-tools: Bash(bash *), Read, Edit, Write
 
 Migrate data between local and hosted Supabase Postgres databases.
 
+Credentials are stored in Claude's global settings at `~/.claude/settings.json` under `env`:
+- `SUPABASE_DB_PASSWORD` — used in production connection strings below as `$SUPABASE_DB_PASSWORD`
+
 ## Databases
 
 | Environment | Connection | Size | Plan |
 |---|---|---|---|
 | Local | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` | ~41 GB | Local (free) |
-| Production | `postgresql://postgres:z6&GUSex-w6RVKQ@db.ripdmnbhzmzrqtworgud.supabase.co:5432/postgres` | ~34 GB | Pro ($25/mo + $0.125/GB overage) |
+| Production | `postgresql://postgres:$SUPABASE_DB_PASSWORD@db.ripdmnbhzmzrqtworgud.supabase.co:5432/postgres` | ~34 GB | Pro ($25/mo + $0.125/GB overage) |
 
 ## Production Data (as of 2026-05-25)
 
@@ -53,7 +56,7 @@ psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
 ### Import to production — small tables (<100K rows)
 
 ```bash
-PGPASSWORD='z6&GUSex-w6RVKQ' psql "postgresql://postgres@db.ripdmnbhzmzrqtworgud.supabase.co:5432/postgres" \
+PGPASSWORD="$SUPABASE_DB_PASSWORD" psql "postgresql://postgres@db.ripdmnbhzmzrqtworgud.supabase.co:5432/postgres" \
   -c "SET statement_timeout = '0';" -c "\COPY <table> FROM '/tmp/<table>.csv' CSV HEADER"
 ```
 
@@ -70,7 +73,7 @@ for f in /tmp/<table>_chunk_*; do
 done
 
 # 2. Import chunks with pauses for auto-scaling
-export PGPASSWORD='z6&GUSex-w6RVKQ'
+export PGPASSWORD="$SUPABASE_DB_PASSWORD"
 CONN="postgresql://postgres@db.ripdmnbhzmzrqtworgud.supabase.co:5432/postgres"
 for f in /tmp/<table>_chunk_*_h.csv; do
   psql "$CONN" -c "SET statement_timeout = '0';" -c "\COPY <table> FROM '$f' CSV HEADER"

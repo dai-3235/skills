@@ -6,6 +6,10 @@ allowed-tools: Bash(bash *), Read, Edit, Write
 
 Deploy WillSwim services to production.
 
+Credentials are stored in Claude's global settings at `~/.claude/settings.json` under `env`:
+- `SUPABASE_DB_PASSWORD` — database password
+- `SUPABASE_ACCESS_TOKEN` — Supabase management API token
+
 ## Architecture
 
 | Service | Platform | URL |
@@ -30,11 +34,11 @@ Deploy WillSwim services to production.
 - `NEXT_PUBLIC_SITE_URL` = `https://frontend-flax-nine-75.vercel.app`
 
 ### Fly.io (backend)
-- `DATABASE_URL` — set as Fly secret, connects to Supabase Postgres (URL-encoded password: `z6%26GUSex-w6RVKQ`)
+- `DATABASE_URL` — set as Fly secret, connects to Supabase Postgres (URL-encode the password when constructing the URL)
 
 ### Supabase
-- `SUPABASE_ACCESS_TOKEN` = `sbp_d606874416071382f2b12d5e95ac3c688395f957`
-- `SUPABASE_DB_PASSWORD` = `z6&GUSex-w6RVKQ`
+- `SUPABASE_ACCESS_TOKEN` — stored in `~/.claude/settings.json` env
+- `SUPABASE_DB_PASSWORD` — stored in `~/.claude/settings.json` env
 
 ## Commands
 
