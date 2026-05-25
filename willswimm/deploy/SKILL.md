@@ -34,6 +34,7 @@ Credentials are stored in Claude's global settings at `~/.claude/settings.json` 
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = `sb_publishable_pMSd0wC6Wm02AThhxIM_pg_opQd3qn3`
 - `NEXT_PUBLIC_API_URL` = `https://willswim-api.fly.dev/api/v1` (MUST include `/api/v1` — frontend appends paths like `/swimmers/search` directly)
 - `NEXT_PUBLIC_SITE_URL` = `https://willswim.io`
+- `NEXT_PUBLIC_GA_ID` = `G-RWP3TYKLDY` (Google Analytics 4)
 
 ### Fly.io (backend)
 - `DATABASE_URL` — set as Fly secret, connects to Supabase Postgres (URL-encode the password when constructing the URL)
