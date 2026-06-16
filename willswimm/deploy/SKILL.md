@@ -47,9 +47,21 @@ Credentials are stored in Claude's global settings at `~/.claude/settings.json` 
 
 ### Deploy frontend only
 
+Build LOCALLY (your own CPU) and upload the prebuilt output — this consumes NO
+Vercel build minutes. Plain `vercel --prod` builds on Vercel's servers (billed),
+so always use the prebuilt flow:
+
 ```bash
-cd /Users/zhixiadai/work/willswimm/frontend && vercel --yes --prod
+cd /Users/zhixiadai/work/willswimm/frontend && npm run deploy:prod
+# expands to: vercel build --prod && vercel deploy --prebuilt --prod
 ```
+
+Preview deploy (prebuilt, non-production URL): `npm run deploy:preview`
+
+> Vercel's automatic Git deploy on push to `main` is DISABLED in
+> `frontend/vercel.json` (`git.deploymentEnabled.main = false`) to avoid billed
+> cloud builds. Production ships only via the manual prebuilt deploy above.
+> Do NOT re-enable auto-deploy without intending to pay for cloud build minutes.
 
 ### Deploy backend only
 
@@ -69,7 +81,7 @@ vercel env rm <VAR_NAME> production --yes
 echo "<value>" | vercel env add <VAR_NAME> production
 ```
 
-After updating env vars, redeploy frontend: `vercel --yes --prod`
+After updating env vars, redeploy frontend with the prebuilt flow: `npm run deploy:prod`
 
 ### Update Fly secret
 
@@ -106,6 +118,8 @@ cd /Users/zhixiadai/work/willswimm && supabase db push --linked
 - **Fly auth fails**: Always run `unset FLY_API_TOKEN` before any `fly` command. A stale env var overrides the interactive `fly auth login` session token. If still failing, have user run `! fly auth login`.
 - **Fly app suspended**: Machines auto-stop when idle. They auto-start on first request — first hit may be slow (~5s cold start).
 - **Vercel "not linked"**: Run vercel commands from `/Users/zhixiadai/work/willswimm/frontend` (that's where `.vercel/` is).
+- **Push to `main` didn't deploy**: Expected — auto-deploy on `main` is disabled (`frontend/vercel.json`). Deploy manually with `npm run deploy:prod`.
+- **Vercel bill higher than expected**: Build minutes are avoided via prebuilt deploys. The dominant runtime cost is on-demand rendering of ~307k crawlable swimmer pages (Function Invocations + Active CPU + origin transfer to the API). Check Vercel → Usage for the live breakdown; set a Spend Limit under Settings → Billing as a safety net.
 - **Vercel env var already exists**: Must `vercel env rm` first, then `vercel env add` — cannot update in-place.
 - **Frontend search returns empty**: The search query (`backend/sql/queries/swimmers.sql`) requires the swimmer to have at least one `raw_times` entry. If `raw_times` is empty/partial, search returns no results.
 - **Supabase migrations fail on FK**: Migrations referencing events/standard_sets fail if those tables are empty. Earlier migrations populate them, but if DB was reset, seed data must be inserted first.
@@ -158,7 +172,10 @@ dig www.willswim.io CNAME +short # → cname.vercel-dns.com
 
 | Service | Monthly Cost |
 |---|---|
-| Vercel (frontend) | Free |
+| Vercel (frontend) | Pro $20 base + usage. Build minutes ~$0 with prebuilt local deploys. Runtime overage from on-demand rendering of ~307k crawlable pages is the main variable cost — target reductions there. |
 | Fly.io (backend) | Free (shared-cpu-1x, 256MB, auto-stop) |
 | Supabase Pro (34GB DB) | ~$28 ($25 base + ~$3 storage overage) |
-| **Total** | **~$28/mo** |
+
+To control Vercel cost: deploy prebuilt (no build minutes), set a Spend Limit
+(Settings → Billing), and reduce on-demand renders (prerender popular swimmers,
+`noindex`/throttle the long-tail crawl).
