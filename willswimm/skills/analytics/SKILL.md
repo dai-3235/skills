@@ -1,5 +1,5 @@
 ---
-name: analytics
+name: willswim-analytics
 description: Manage WillSwim website analytics (Google Analytics 4, ad pixels). Use when the user asks about analytics, tracking, conversions, ad pixels, or page view data.
 allowed-tools: Bash(bash *), Bash(curl *), Read, Edit, Write
 ---

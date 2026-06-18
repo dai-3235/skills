@@ -1,5 +1,5 @@
 ---
-name: db-migrate
+name: willswim-db-migrate
 description: Migrate data between local and hosted Supabase databases — export/import tables, handle large bulk loads. Use when the user asks to migrate data, sync databases, or move data to production.
 allowed-tools: Bash(bash *), Read, Edit, Write
 ---

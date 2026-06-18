@@ -1,5 +1,5 @@
 ---
-name: deploy
+name: willswim-deploy
 description: Deploy WillSwim services and manage custom domains — frontend (Fly.io), backend API (Fly.io), DNS (Porkbun). Use when the user asks to deploy, ship, push to production, redeploy, or manage domains/DNS.
 allowed-tools: Bash(bash *), Bash(curl *), Bash(dig *), Bash(fly *), Read, Edit, Write
 ---

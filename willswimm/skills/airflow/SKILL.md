@@ -1,5 +1,5 @@
 ---
-name: airflow
+name: willswim-airflow
 description: Manage the local Airflow instance — restart, start, or stop. Use when the user asks to restart, start, or stop Airflow.
 disable-model-invocation: true
 allowed-tools: Bash(bash *)
