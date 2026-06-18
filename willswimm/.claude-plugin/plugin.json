@@ -1,0 +1,8 @@
+{
+  "name": "willswimm",
+  "version": "1.0.0",
+  "description": "WillSwim project operations — deploy services (Fly.io/Cloudflare/Porkbun), manage analytics, run DB migrations, and control the local Airflow instance.",
+  "author": {
+    "name": "jackwillfly3235@gmail.com"
+  }
+}

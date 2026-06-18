@@ -1,0 +1,28 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "fred-skills",
+  "description": "Personal skills marketplace for local Claude Code plugins",
+  "owner": {
+    "name": "jackwillfly3235@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "learning",
+      "description": "Personal AI/ML learning system — analyze job descriptions, generate day-by-day weekly study plans with specific resources (videos, blogs, exercises), track progress, and quiz yourself for interview prep",
+      "author": {
+        "name": "jackwillfly3235@gmail.com"
+      },
+      "category": "productivity",
+      "source": "./learning"
+    },
+    {
+      "name": "willswimm",
+      "description": "WillSwim project operations — deploy services (Fly.io/Cloudflare/Porkbun), manage analytics, run DB migrations, and control the local Airflow instance.",
+      "author": {
+        "name": "jackwillfly3235@gmail.com"
+      },
+      "category": "productivity",
+      "source": "./willswimm"
+    }
+  ]
+}
