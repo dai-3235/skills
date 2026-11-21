@@ -23,6 +23,15 @@
       },
       "category": "productivity",
       "source": "./willswimm"
+    },
+    {
+      "name": "slack-relay",
+      "description": "Drive Claude Code from your phone through a Slack app (DM or channel) — assign coding, testing, docs and research tasks, get results back, and answer decisions while away",
+      "author": {
+        "name": "jackwillfly3235@gmail.com"
+      },
+      "category": "productivity",
+      "source": "./slack-relay"
     }
   ]
 }
