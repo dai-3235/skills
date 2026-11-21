@@ -3,14 +3,14 @@
   "name": "fred-skills",
   "description": "Personal skills marketplace for local Claude Code plugins",
   "owner": {
-    "name": "jackwillfly3235@gmail.com"
+    "name": "daizhixia3235"
   },
   "plugins": [
     {
       "name": "learning",
       "description": "Personal AI/ML learning system — analyze job descriptions, generate day-by-day weekly study plans with specific resources (videos, blogs, exercises), track progress, and quiz yourself for interview prep",
       "author": {
-        "name": "jackwillfly3235@gmail.com"
+        "name": "daizhixia3235"
       },
       "category": "productivity",
       "source": "./learning"
@@ -19,7 +19,7 @@
       "name": "willswimm",
       "description": "WillSwim project operations — deploy services (Fly.io/Cloudflare/Porkbun), manage analytics, run DB migrations, and control the local Airflow instance.",
       "author": {
-        "name": "jackwillfly3235@gmail.com"
+        "name": "daizhixia3235"
       },
       "category": "productivity",
       "source": "./willswimm"
@@ -28,7 +28,7 @@
       "name": "slack-relay",
       "description": "Drive Claude Code from your phone through a Slack app (DM or channel) — assign coding, testing, docs and research tasks, get results back, and answer decisions while away",
       "author": {
-        "name": "jackwillfly3235@gmail.com"
+        "name": "daizhixia3235"
       },
       "category": "productivity",
       "source": "./slack-relay"
