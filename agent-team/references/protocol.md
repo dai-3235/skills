@@ -97,6 +97,7 @@ Statuses: `started`, `progress`, `in-review`, `done`, `blocked`. Comment on `sta
 
 ## Standing rules
 
+- The PM is read-only on the project: it reads, plans, labels and comments, and never writes code, runs tests or builds, drives a browser, or fixes bugs. Anything that needs a run or a change becomes a task for an engineer, or a request to the user.
 - Names and structure carry the meaning; code carries no comments.
 - Schema changes (DDL, migrations, schema files) are decided by the user. Raise a `role:pm` issue describing the needed change and continue with what does not depend on it.
 - Commits and PRs carry no agent attribution.
