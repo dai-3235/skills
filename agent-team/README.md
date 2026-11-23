@@ -10,6 +10,8 @@ A delivery team for any project, as three roles that share one task pool. Each r
 
 The roles never start each other, never spawn subagents or background sessions, and cannot message one another. The task pool is the only channel: every state change is an issue comment and a label move, and each role re-reads its issue for new comments before each step. You read everything in the pool and in the sessions themselves.
 
+The PM can watch the team: `/loop /agent-team:pm Monitor the pool` re-reads the pool on a schedule, answers questions, reviews finished PRs, re-orders and assigns tasks by labels and comments, and tells you which new session to start. Engineers can keep watching for new work with `/loop /agent-team:engineer Take the next ready issue and keep watching`. Both loops only read and update the pool.
+
 ## How the team works
 
 ```

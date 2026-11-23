@@ -11,6 +11,8 @@ Each role runs in its own session, and the user starts every one of them (`/agen
 - To ask a question or raise a decision, comment on the issue, set `blocked` if you cannot continue, and open a `role:pm` issue when it needs a ruling. Then take other work or stop and say what you are waiting for.
 - A session names itself in its `started` report (role plus the issue or branch it works on), so the user can tell sessions apart.
 - Only the user starts work. The PM tells the user which prompts to run; it does not run them.
+- Watching is allowed and uses the pool. The PM runs a monitor loop (`/loop /agent-team:pm Monitor the pool`) and engineers run a watch loop; both only read the pool and update it. A wake-up never starts implementation by itself in another session.
+- A session answers a `[pm] check-in` comment with a status report the same turn it sees it.
 
 ## Task pool
 
