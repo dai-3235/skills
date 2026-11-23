@@ -26,6 +26,10 @@ Repeat until no open `role:eng` issue is `ready`, or the issues the user named a
 
 A task that needs a decision outside the issue (scope, interface change, schema change): post `blocked`, open a `role:pm` issue, and take the next task. Return to the blocked one when a PM comment answers it.
 
+## Watch mode
+
+When no `role:eng` issue is `ready`, the engineer does not end the session. Post one `progress` comment saying it is waiting for work, then re-check the pool on a schedule: start it with `/loop /agent-team:engineer Take the next ready issue and keep watching`, which self-paces through `ScheduleWakeup`. Check every 900 to 1800 seconds, resume the work loop as soon as an issue is `ready` for this role or a PM comment assigns one, and stop (`stop: true`) after six empty checks in a row or when the user says to stop. Watch mode reads the pool only. If the session was not started in loop mode, tell the user that command once and end the session.
+
 ## Merging
 
 | Change | Action |
