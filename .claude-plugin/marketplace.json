@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "learning",
-      "description": "Personal AI/ML learning system — analyze job descriptions, generate day-by-day weekly study plans with specific resources (videos, blogs, exercises), track progress, and quiz yourself for interview prep",
+      "description": "Personal AI/ML learning system \u2014 analyze job descriptions, generate day-by-day weekly study plans with specific resources (videos, blogs, exercises), track progress, and quiz yourself for interview prep",
       "author": {
         "name": "daizhixia3235"
       },
@@ -17,7 +17,7 @@
     },
     {
       "name": "willswimm",
-      "description": "WillSwim project operations — deploy services (Fly.io/Cloudflare/Porkbun), manage analytics, run DB migrations, and control the local Airflow instance.",
+      "description": "WillSwim project operations \u2014 deploy services (Fly.io/Cloudflare/Porkbun), manage analytics, run DB migrations, and control the local Airflow instance.",
       "author": {
         "name": "daizhixia3235"
       },
@@ -26,12 +26,21 @@
     },
     {
       "name": "slack-relay",
-      "description": "Drive Claude Code from your phone through a Slack app (DM or channel) — assign coding, testing, docs and research tasks, get results back, and answer decisions while away",
+      "description": "Drive Claude Code from your phone through a Slack app (DM or channel) \u2014 assign coding, testing, docs and research tasks, get results back, and answer decisions while away",
       "author": {
         "name": "daizhixia3235"
       },
       "category": "productivity",
       "source": "./slack-relay"
+    },
+    {
+      "name": "agent-team",
+      "description": "Three-role delivery team \u2014 a PM/architect that plans and assigns work, a senior data/backend engineer that implements from the task pool, and a QA that tests end to end and files bugs back",
+      "author": {
+        "name": "daizhixia3235"
+      },
+      "category": "productivity",
+      "source": "./agent-team"
     }
   ]
 }
