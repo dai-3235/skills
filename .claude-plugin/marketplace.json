@@ -35,7 +35,7 @@
     },
     {
       "name": "agent-team",
-      "description": "Three-role delivery team \u2014 a PM/architect that plans and assigns work, a senior data/backend engineer that implements from the task pool, and a QA that tests end to end and files bugs back",
+      "description": "Three-role delivery team that runs in separate sessions \u2014 a PM/architect that plans, triages, reviews and gates through the task pool, a senior data/backend engineer that implements from the pool, and a QA that tests end to end and files bugs back",
       "author": {
         "name": "daizhixia3235"
       },
