@@ -1,6 +1,6 @@
 {
   "name": "agent-team",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "A three-role delivery team for any project that runs in separate sessions — a PM/architect that plans, triages, reviews and gates through the task pool, a senior data/backend engineer that implements from the pool, and a QA that tests end to end and files bugs back to the pool",
   "author": {
     "name": "daizhixia3235"
