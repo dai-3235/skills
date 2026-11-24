@@ -58,15 +58,17 @@ Without `--channel` it goes to the user's DM with the app. For a channel, pass `
 Run as a **background command**:
 
 ```bash
-python3 -I <plugin dir>/scripts/slack.py wait --after <cursor> --max-wait 1800
+python3 -I <plugin dir>/scripts/slack.py wait --after <cursor> --max-wait 120
 ```
 
 Add `--thread <channel>:<ts>` if you asked inside a thread.
 
+Poll every 2 minutes (`--max-wait 120`), so a message is seen within about 2 minutes. Never stop listening: after you act on a reply, start the next wait with the new `cursor` before doing the work, and keep one wait running for the whole time window. Answer a status message on Slack at once.
+
 | Result | Action |
 |--------|--------|
 | `messages` not empty | The first message is the reply. Go to step 5 |
-| `timedOut: true` | Re-run with the returned `cursor`. After 4 hours total, stop and report in the terminal. Never act on a default |
+| `timedOut: true` | Re-run at once with the returned `cursor`. Stop after 4 hours total, or the duration the user asked for (for example `for 6 hours`), and report in the terminal. Never act on a default |
 | `error` | `invalid_auth` or `token_revoked`: tell the user and stop. Otherwise retry once, then stop |
 
 ### 5. Act on the reply
