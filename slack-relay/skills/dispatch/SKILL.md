@@ -17,6 +17,7 @@ Setup (app, token, allowlist, workspaces) is in `<plugin dir>/README.md`.
 2. Run `caffeinate -dims -t <seconds>` as a background command.
 3. Post the start note:
    `🤖 Listening until <local time>. Send a task, or /stop to end.`
+4. Keep the `ts` that `send` returns for the start note. It is the run's start for the cost in G.
 
 ## Permissions
 
@@ -80,6 +81,7 @@ A task may start with an alias from `workspaces` in the config: `api: fix the fa
 
 1. Post a one-line ack so the user knows it was received:
    `🤖 On it · <task in a few words>`
+   Keep the task message's `ts`. It is the task's start for the cost in E.
 2. Do the work with the normal tools. For coding tasks, make changes on a new branch and run the tests before reporting.
 3. While working, keep Slack quiet. Post an `Update` only when something takes more than ~10 minutes or changes the plan.
 4. Messages that arrive during the work wait in Slack history. Pick them up on the next `wait` by passing the last cursor.
@@ -94,8 +96,17 @@ Slack renders `*bold*` and `` `code` ``. Don't use tables or Markdown headings.
 <2-4 lines: what changed or what was found>
 
 Branch: `<name>` · Tests: <passed/failed, counts>
+Cost: ~$<costUsd, 2 decimals>
 Next: <one suggested follow-up, or "nothing">
 ```
+
+Get the cost just before posting, from the directory the session was started in:
+
+```bash
+python3 -I <plugin dir>/scripts/slack.py cost --since <task ts>
+```
+
+It adds up the token usage this session's Claude Code transcript recorded since that time, subagents included, at API prices. It is an estimate on the same basis as `/cost` and `relay-on`'s cost line, not a bill: on a Claude subscription nothing is charged per token. If `unknownModels` is not empty, write `Cost: ~$<costUsd> + unpriced <model>`. If the call returns `error`, write `Cost: unavailable` and carry on.
 
 - Include a PR link, doc path or commit when there is one.
 - If tests fail or the task is only partly done, say so first. Never report success you didn't verify.
@@ -133,7 +144,15 @@ These actions always need an explicit yes to that specific action, even if the o
 
 ### G. End
 
-On `stop` or when time is up, post one summary: tasks done, tasks parked, anything open. Stop the background `caffeinate`.
+On `stop` or when time is up, post one summary: tasks done, tasks parked, anything open, and the cost of the whole run, the same way `relay-on` ends:
+
+```
+🤖 *Relay ended*
+Tasks done: <n> · failed: <n> · parked: <n> · still waiting on you: <n>
+Cost this run: ~$<costUsd, 2 decimals>
+```
+
+Get it with `slack.py cost --since <start note ts>`. It includes the wake-ups while idle, which `relay-on` doesn't have. Stop the background `caffeinate`.
 
 ## Rules
 

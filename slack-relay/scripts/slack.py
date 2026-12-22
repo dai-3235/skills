@@ -231,7 +231,187 @@ def cmd_wait(cfg, args):
         time.sleep(min(args.interval, remaining))
 
 
-COMMANDS = {"whoami": cmd_whoami, "discover": cmd_discover, "send": cmd_send, "wait": cmd_wait}
+PRICES = {
+    "claude-fable-5-2": (8, 40, 0.025, (16, 80)),
+    "claude-mythos-5-2": (8, 40, 0.025, (16, 80)),
+    "claude-fable-5-1": (10, 50, 0.025, None),
+    "claude-mythos-5-1": (10, 50, 0.025, None),
+    "claude-fable-5": (10, 50, 0.1, None),
+    "claude-mythos-5": (10, 50, 0.1, None),
+    "claude-opus-5-6": (4, 20, 0.05, (8, 40)),
+    "claude-opus-5-5": (4, 20, 0.05, (8, 40)),
+    "claude-opus-5": (5, 25, 0.1, (10, 50)),
+    "claude-opus-4-8": (5, 25, 0.1, None),
+    "claude-opus-4-7": (5, 25, 0.1, None),
+    "claude-opus-4-6": (5, 25, 0.1, None),
+    "claude-opus-4-5": (5, 25, 0.1, None),
+    "claude-opus-4-1": (15, 75, 0.1, None),
+    "claude-opus-4": (15, 75, 0.1, None),
+    "claude-sonnet-5-6": (2, 10, 0.05, None),
+    "claude-sonnet-5-5": (2, 10, 0.05, None),
+    "claude-sonnet-5": (2, 10, 0.1, None),
+    "claude-sonnet-4-6": (3, 15, 0.1, None),
+    "claude-sonnet-4-5": (3, 15, 0.1, None),
+    "claude-sonnet-4": (3, 15, 0.1, None),
+    "claude-haiku-5-5": (0.1, 0.5, 0.1, None),
+    "claude-haiku-4-5": (1, 5, 0.1, None),
+}
+HAIKU_LONG_PROMPT = ("claude-haiku-5-5", 100000, (0.5, 2.5))
+WEB_SEARCH_USD = 0.01
+US_GEO_MULTIPLIER = 1.1
+TOKEN_BUCKETS = ("input", "cache_write_5m", "cache_write_1h", "cache_read", "output")
+
+
+def project_dir_for(cwd):
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude")) / "projects"
+    return base / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
+
+
+def latest_transcript(cwd):
+    folder = project_dir_for(cwd)
+    candidates = sorted(folder.glob("*.jsonl"), key=lambda path: path.stat().st_mtime)
+    if not candidates:
+        raise RelayError(f"no Claude Code transcript in {folder}")
+    return candidates[-1]
+
+
+def transcript_files(transcript):
+    files = [transcript]
+    files.extend(sorted((transcript.parent / transcript.stem).glob("**/*.jsonl")))
+    return files
+
+
+def parse_time(value):
+    if not value:
+        return None
+    text = value.strip()
+    if re.fullmatch(r"\d+(\.\d+)?", text):
+        return datetime.fromtimestamp(float(text), tz=timezone.utc)
+    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.astimezone()
+    return parsed.astimezone(timezone.utc)
+
+
+def price_for(model):
+    for prefix in sorted(PRICES, key=len, reverse=True):
+        if model.startswith(prefix):
+            return PRICES[prefix]
+    return None
+
+
+def split_usage(usage):
+    created = usage.get("cache_creation") or {}
+    write_5m = created.get("ephemeral_5m_input_tokens")
+    write_1h = created.get("ephemeral_1h_input_tokens")
+    if write_5m is None and write_1h is None:
+        write_5m, write_1h = usage.get("cache_creation_input_tokens") or 0, 0
+    return {
+        "input": usage.get("input_tokens") or 0,
+        "cache_write_5m": write_5m or 0,
+        "cache_write_1h": write_1h or 0,
+        "cache_read": usage.get("cache_read_input_tokens") or 0,
+        "output": usage.get("output_tokens") or 0,
+    }
+
+
+def usage_cost(model, usage, tokens):
+    price = price_for(model)
+    if price is None:
+        return None
+    base_in, base_out, read_multiplier, fast = price
+    if usage.get("speed") == "fast" and fast:
+        base_in, base_out = fast
+    long_model, threshold, long_price = HAIKU_LONG_PROMPT
+    prompt = tokens["input"] + tokens["cache_write_5m"] + tokens["cache_write_1h"] + tokens["cache_read"]
+    if model.startswith(long_model) and prompt > threshold:
+        base_in, base_out = long_price
+    dollars = (
+        tokens["input"] * base_in
+        + tokens["cache_write_5m"] * base_in * 1.25
+        + tokens["cache_write_1h"] * base_in * 2
+        + tokens["cache_read"] * base_in * read_multiplier
+        + tokens["output"] * base_out
+    ) / 1_000_000
+    if usage.get("inference_geo") == "us":
+        dollars *= US_GEO_MULTIPLIER
+    return dollars
+
+
+def billable_parts(model, usage):
+    iterations = [item for item in usage.get("iterations") or [] if item.get("model")]
+    if not iterations:
+        return [(model, usage)]
+    parts = []
+    for item in iterations:
+        merged = dict(item)
+        for key in ("speed", "inference_geo"):
+            merged.setdefault(key, usage.get(key))
+        parts.append((item["model"], merged))
+    return parts
+
+
+def assistant_usages(files, since, until):
+    seen = set()
+    for path in files:
+        for line in path.read_text().splitlines():
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if entry.get("type") != "assistant":
+                continue
+            message = entry.get("message") or {}
+            model = message.get("model") or ""
+            usage = message.get("usage")
+            key = message.get("id") or entry.get("requestId") or entry.get("uuid")
+            if not usage or model.startswith("<") or key in seen:
+                continue
+            stamp = parse_time(entry.get("timestamp"))
+            if stamp is None or (since and stamp < since) or (until and stamp >= until):
+                continue
+            seen.add(key)
+            yield model, usage
+
+
+def cmd_cost(cfg, args):
+    transcript = Path(args.transcript).expanduser() if args.transcript else latest_transcript(Path.cwd())
+    since, until = parse_time(args.since), parse_time(args.until)
+    totals = dict.fromkeys(TOKEN_BUCKETS, 0)
+    by_model = {}
+    unknown = {}
+    messages = 0
+    searches = 0
+    dollars = 0.0
+    for model, usage in assistant_usages(transcript_files(transcript), since, until):
+        messages += 1
+        searches += (usage.get("server_tool_use") or {}).get("web_search_requests") or 0
+        for part_model, part_usage in billable_parts(model, usage):
+            tokens = split_usage(part_usage)
+            for bucket in TOKEN_BUCKETS:
+                totals[bucket] += tokens[bucket]
+            cost = usage_cost(part_model, part_usage, tokens)
+            if cost is None:
+                unknown[part_model] = unknown.get(part_model, 0) + sum(tokens.values())
+                continue
+            dollars += cost
+            by_model[part_model] = by_model.get(part_model, 0.0) + cost
+    dollars += searches * WEB_SEARCH_USD
+    return {
+        "costUsd": round(dollars, 4),
+        "estimate": True,
+        "messages": messages,
+        "webSearches": searches,
+        "tokens": totals,
+        "byModel": {model: round(cost, 4) for model, cost in by_model.items()},
+        "unknownModels": unknown,
+        "transcript": str(transcript),
+        "since": since.isoformat() if since else None,
+        "until": until.isoformat() if until else None,
+    }
+
+
+COMMANDS = {"whoami": cmd_whoami, "discover": cmd_discover, "send": cmd_send, "wait": cmd_wait, "cost": cmd_cost}
 
 
 def build_parser():
@@ -249,13 +429,17 @@ def build_parser():
     wait.add_argument("--max-wait", type=int, default=1800)
     wait.add_argument("--interval", type=int, default=4)
     wait.add_argument("--thread", action="append", default=[])
+    cost = sub.add_parser("cost")
+    cost.add_argument("--since")
+    cost.add_argument("--until")
+    cost.add_argument("--transcript")
     return parser
 
 
 def main():
     args = build_parser().parse_args()
     try:
-        cfg = load_config()
+        cfg = None if args.command == "cost" else load_config()
         result = COMMANDS[args.command](cfg, args)
     except (RelayError, ValueError, OSError, json.JSONDecodeError) as err:
         print(json.dumps({"error": str(err)}))
