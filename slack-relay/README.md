@@ -70,7 +70,8 @@ Optional keys in `config.json`:
 | `context_messages` | `12` | Recent messages a new run sees |
 | `context_hours` | `6` | How far back those messages may go |
 | `model` | Claude Code's default | Model for the runs |
-| `extra_allowed_tools` | none | More tool rules the runs may use, e.g. `"Bash(make test:*)"` |
+| `tools` | Read, Glob, Grep, Edit, Write, NotebookEdit, WebSearch, TodoWrite, Bash | Built-in tools a run has. Add `WebFetch` for research that reads pages |
+| `extra_allowed_tools` | none | More tool rules the runs may use, e.g. `"Bash(make lint:*)"` |
 | `allowed_tools` | built-in list | Replaces the built-in read, edit and test rules |
 | `claude` | `claude` | Path to the Claude Code CLI |
 
@@ -98,7 +99,13 @@ A Slack message here can make the agent run commands on your laptop. Safeguards:
 
 - Allowlist of user IDs and channel IDs. Everyone else is dropped before the agent sees them.
 - Tasks run only in configured `workspaces`.
+- Each run uses Claude Code's `--restricted` mode with `--strict-mcp-config`:
+  - It loads none of your settings files, so it doesn't inherit their allow rules.
+  - Its file tools can't reach outside the workspace.
+  - It can't write git hooks or settings files.
+  - It gets no MCP connectors (mail, drive, calendar).
 - Each run may read, edit, commit and run tests in its workspace. Anything not on its allow list is denied, because no one is at the terminal to approve it.
+- Tests run real code, and that code isn't sandboxed. Only point workspaces at repos you trust.
 - `git push`, opening or merging PRs, deletes, `sudo` and installs are always denied. When a run needs one, it stops and asks with `Reply yes to run it`. Your `yes` resumes the run with that one exact command allowed, nothing broader.
 - The relay, not the run, posts to Slack, and only to the channel the task came from.
 - Slack messages are not end-to-end encrypted. Don't put secrets or customer data in them.

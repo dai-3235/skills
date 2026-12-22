@@ -29,18 +29,19 @@ YES_WORDS = {"yes", "y", "yep", "approve", "approved", "go", "go ahead", "ok", "
 NO_WORDS = {"no", "n", "skip", "cancel it", "don't", "dont", "stop it"}
 COMMANDS = {"stop", "status", "cancel"}
 
+DEFAULT_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "WebSearch", "TodoWrite", "Bash"]
 DEFAULT_ALLOWED_TOOLS = [
-    "Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "WebSearch", "WebFetch", "TodoWrite",
-    "Bash(pwd)", "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)",
-    "Bash(grep:*)", "Bash(rg:*)", "Bash(sed -n:*)", "Bash(date:*)",
+    "Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "WebSearch", "TodoWrite",
+    "Bash(pwd)", "Bash(ls:*)", "Bash(wc:*)", "Bash(date:*)",
     "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
     "Bash(git branch --show-current)", "Bash(git branch -a)", "Bash(git branch --list:*)",
-    "Bash(git switch:*)", "Bash(git add:*)", "Bash(git commit:*)", "Bash(git fetch:*)",
+    "Bash(git switch:*)", "Bash(git checkout -b:*)", "Bash(git add:*)", "Bash(git commit:*)", "Bash(git fetch:*)",
     "Bash(git pull:*)", "Bash(git ls-remote:*)", "Bash(git rev-parse:*)",
     "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr checks:*)", "Bash(gh pr diff:*)",
     "Bash(gh issue view:*)", "Bash(gh issue list:*)", "Bash(gh run view:*)", "Bash(gh run list:*)",
-    "Bash(.venv/bin/pytest:*)", "Bash(.venv/bin/python:*)", "Bash(.venv/bin/ruff:*)",
-    "Bash(npm test:*)", "Bash(npm run:*)", "Bash(pnpm test:*)", "Bash(pnpm run:*)",
+    "Bash(.venv/bin/pytest:*)", "Bash(.venv/bin/ruff:*)", "Bash(pytest:*)", "Bash(python3 -m pytest:*)",
+    "Bash(npm test:*)", "Bash(npm run test:*)", "Bash(pnpm test:*)", "Bash(yarn test:*)",
+    "Bash(go test:*)", "Bash(cargo test:*)", "Bash(make test:*)",
 ]
 ALWAYS_DENIED_TOOLS = [
     "Bash(git push:*)", "Bash(git reset --hard:*)", "Bash(git branch -D:*)", "Bash(git branch -d:*)",
@@ -144,6 +145,7 @@ class Relay:
         self.home = slack.home_channel(cfg)
         self.workspaces = cfg["workspaces"]
         self.claude = extra.get("claude", "claude")
+        self.tools = list(extra.get("tools", DEFAULT_TOOLS))
         self.allowed = list(extra.get("allowed_tools", DEFAULT_ALLOWED_TOOLS)) + list(extra.get("extra_allowed_tools", []))
         self.budget = extra.get("max_budget_usd", 5)
         self.model = extra.get("model")
@@ -162,12 +164,14 @@ class Relay:
         self.parked = 0
         self.cost = 0.0
         self.stopping = False
+        self.interrupted = None
 
     def save(self):
         state = {
             "cursor": self.cursor,
             "saved": time.time(),
             "queue": list(self.queue),
+            "running": self.running["job"] if self.running else None,
             "pending": [{"key": list(key), **value} for key, value in self.pending.items()],
             "threads": [{"channel": key[0], "ts": key[1], "until": until} for key, until in self.threads.items()],
         }
@@ -187,6 +191,7 @@ class Relay:
         if time.time() - state.get("saved", 0) > 24 * 3600:
             return None
         self.queue = deque(state.get("queue", []))
+        self.interrupted = state.get("running")
         for item in state.get("pending", []):
             key = tuple(item.pop("key"))
             self.pending[key] = item
@@ -285,6 +290,9 @@ class Relay:
         pending = None if explicit_task else self.pending.pop(self.key(message), None)
         if pending and self.handle_pending(message, pending, word):
             return
+        if not pending and (word in YES_WORDS or word in NO_WORDS or word.isdigit()):
+            self.reply(message, "🤖 Nothing is waiting on a reply. Send a task, `status`, or `stop`.")
+            return
         age = time.time() - float(message["ts"])
         if age > STALE_SECONDS:
             minutes = int(age // 60)
@@ -369,7 +377,8 @@ class Relay:
         self.stopping = True
 
     def build_command(self, job):
-        command = [self.claude, "-p", "--output-format", "json", "--permission-mode", "acceptEdits",
+        command = [self.claude, "-p", "--output-format", "json", "--restricted", "--strict-mcp-config",
+                   "--tools", ",".join(self.tools), "--permission-mode", "acceptEdits",
                    "--permission-prompts", "none", "--append-system-prompt", RULES]
         actions = job.get("actions", [])
         command += ["--allowedTools", *self.allowed, *actions]
@@ -515,6 +524,10 @@ class Relay:
         else:
             self.cursor = slack.parse_cursor(self.args.after)
         until = datetime.fromtimestamp(self.end).strftime("%a %H:%M")
+        if self.interrupted:
+            job = self.interrupted
+            self.post(job["channel"], f"🤖 *Interrupted* · {job['title']}. The relay restarted while it ran. Files it changed are left as they are. Send it again to retry.", job["thread"])
+            self.interrupted = None
         self.post(self.home, f"🤖 Listening until {until}. Send a task, or `stop` to end.")
         log(f"listening until {until}, checking every {self.args.interval}s")
         failures = 0
@@ -554,6 +567,7 @@ def cmd_try(args):
     relay = Relay.__new__(Relay)
     extra = load_extra_config()
     relay.claude = extra.get("claude", "claude")
+    relay.tools = list(extra.get("tools", DEFAULT_TOOLS))
     relay.allowed = list(extra.get("allowed_tools", DEFAULT_ALLOWED_TOOLS)) + list(extra.get("extra_allowed_tools", []))
     relay.budget = extra.get("max_budget_usd", 5)
     relay.model = extra.get("model")
