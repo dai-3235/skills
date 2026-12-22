@@ -33,10 +33,11 @@ Never pre-allow `git push`, deletes or deploys. Those go through the confirmatio
 Run as a **background command** so you are re-invoked when it returns:
 
 ```bash
-python3 -I <plugin dir>/scripts/slack.py wait --after <cursor> --max-wait 120
+python3 -I <plugin dir>/scripts/slack.py wait --after <cursor> --interval 120 --max-wait 3600
 ```
 
-- Poll every 2 minutes. Start the next wait before doing any long work, so the loop is never deaf. Answer a status message on Slack at once.
+- The script checks Slack every 2 minutes (`--interval 120`) and returns as soon as a message arrives, so a message is seen within about 2 minutes. With nothing new it returns after an hour (`--max-wait 3600`). Every return re-invokes the agent and re-reads the whole session, so a short `--max-wait` spends tokens on empty results without seeing messages any sooner. Keep it long; shorten it only to end at the window's close.
+- Start the next wait before doing any long work, so the loop is never deaf. Answer a status message on Slack at once.
 - First run: the value the session was started with, `now` or a catch-up like `16h`.
 - After that, use the `cursor` the call returns.
 - Slack keeps history, so a restart with a catch-up window can replay tasks that were already done. For any message older than 15 minutes, confirm in Slack before acting: `🤖 This was sent <age> ago · run it? yes / skip`.

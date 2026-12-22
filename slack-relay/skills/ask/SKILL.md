@@ -58,12 +58,12 @@ Without `--channel` it goes to the user's DM with the app. For a channel, pass `
 Run as a **background command**:
 
 ```bash
-python3 -I <plugin dir>/scripts/slack.py wait --after <cursor> --max-wait 120
+python3 -I <plugin dir>/scripts/slack.py wait --after <cursor> --interval 120 --max-wait 3600
 ```
 
 Add `--thread <channel>:<ts>` if you asked inside a thread.
 
-Poll every 2 minutes (`--max-wait 120`), so a message is seen within about 2 minutes. Never stop listening: after you act on a reply, start the next wait with the new `cursor` before doing the work, and keep one wait running for the whole time window. Answer a status message on Slack at once.
+The script checks Slack every 2 minutes (`--interval 120`) and returns as soon as a message arrives, so a message is seen within about 2 minutes. With nothing new it returns after an hour (`--max-wait 3600`). Every return re-invokes the agent, so keep `--max-wait` long: a short one spends tokens on empty results without seeing messages any sooner. Never stop listening: after you act on a reply, start the next wait with the new `cursor` before doing the work, and keep one wait running for the whole time window. Answer a status message on Slack at once.
 
 | Result | Action |
 |--------|--------|
