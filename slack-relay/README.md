@@ -19,8 +19,7 @@ Modeled on `teams-relay`, with Slack instead of Teams. The app is a separate acc
    {
      "token": "xoxb-...",
      "user_ids": ["U0123ABCD"],
-     "channel_ids": [],
-     "workspaces": { "api": "/Users/you/work/api", "docs": "/Users/you/work/docs" }
+     "channel_ids": []
    }
    ```
    Your member ID: in Slack, open your profile → ⋮ → **Copy member ID**.
@@ -31,23 +30,29 @@ Modeled on `teams-relay`, with Slack instead of Teams. The app is a separate acc
 
 ## Run
 
+Start the relay from inside the repo the tasks are for:
+
 ```bash
 alias relay-on="<plugin dir>/bin/relay-on"
+cd ~/work/api
 relay-on 8
 relay-on 8 2h
 ```
 
-It checks the app, keeps the Mac awake, and runs the relay for 8 hours. The optional second argument catches up on messages from the last 2 hours. With no second argument, it carries on from where the last run stopped, if that was within 24 hours, so a restart doesn't miss or replay messages. Then send tasks from your phone:
+It checks the app, keeps the Mac awake, and runs the relay for 8 hours in that repo (the git root of the current folder). Every task runs there, with that repo's CLAUDE.md, memory and skills, so tasks need no workspace name. Slack shows which repo it is listening in. Keep the terminal open; Ctrl-C or `stop` ends it.
+
+The optional second argument catches up on messages from the last 2 hours. With no second argument, it carries on from where the last run stopped, if that was within 24 hours, so a restart doesn't miss or replay messages. Then send tasks from your phone:
 
 ```
-api: fix the failing auth test and run the suite
-docs: write a README for the export module
-api: what's the status of the build?
+fix the failing auth test and run the suite
+what's the status of the build?
 ```
 
-Start a task with a workspace name and a colon. With one workspace configured, the name is optional. Without it, and with several workspaces, the relay asks which one.
+Only one relay runs at a time, so Slack gets one answer per message. Starting a second one, in any repo, fails with a message naming the one that is running. To switch repos, stop the relay and start it in the other repo.
 
-Plain-word commands: `status`, `cancel`, `stop`. Slack's message box reserves a leading `/`, so don't rely on slash commands.
+To serve several repos from one relay instead, list them under `workspaces` in `config.json` (for example `"workspaces": {"api": "/Users/you/work/api", "docs": "/Users/you/work/docs"}`) and run `python3 -I <plugin dir>/scripts/relay.py serve --hours 8` without `--workspace`. Then start each task with a workspace name and a colon, such as `api: fix the auth test`; without it, the relay asks which one.
+
+Plain-word commands: `status`, `cancel`, `new`, `stop`. Slack's message box reserves a leading `/`, so don't rely on slash commands.
 
 ## How it works
 
@@ -123,7 +128,7 @@ Replies go top-level, or into the thread when you started the task inside a thre
 A Slack message here can make the agent run commands on your laptop. Safeguards:
 
 - Allowlist of user IDs and channel IDs. Everyone else is dropped before the agent sees them.
-- Tasks run only in configured `workspaces`.
+- Tasks run only in the repo the relay was started in, or in the configured `workspaces`.
 - Each run uses Claude Code's `--restricted` mode with `--strict-mcp-config`:
   - It loads none of your settings files, so it doesn't inherit their allow rules or hooks. The relay passes in only your instructions, memory, enabled plugins and model.
   - Its file tools can't reach outside the workspace. The exceptions are the workspace's memory folder, which it can also write, and the plugin and skill folders, which it can only read.

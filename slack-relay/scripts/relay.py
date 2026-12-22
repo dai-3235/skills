@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import fcntl
 import importlib.util
 import json
 import os
@@ -21,6 +22,7 @@ slack = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(slack)
 
 STATE_PATH = slack.CONFIG_PATH.parent / "state.json"
+LOCK_PATH = slack.CONFIG_PATH.parent / "relay.lock"
 STALE_SECONDS = 15 * 60
 PARK_SECONDS = 4 * 3600
 TICK_SECONDS = 2
@@ -485,7 +487,7 @@ class Relay:
             lines.append("Queued: " + "; ".join(job["title"] for job in self.queue))
         if self.pending:
             lines.append(f"Waiting on your reply: {len(self.pending)}")
-        lines.append(f"Listening until {datetime.fromtimestamp(self.end).strftime('%a %H:%M')}.")
+        lines.append(f"Listening in {self.where()} until {datetime.fromtimestamp(self.end).strftime('%a %H:%M')}.")
         self.reply(message, "🤖 *Status*\n" + "\n".join(lines))
 
     def command_cancel(self, message):
@@ -698,6 +700,12 @@ class Relay:
             parts.append(f"still waiting on you: {len(self.pending)}")
         return "🤖 *Relay ended*\n" + " · ".join(parts) + f"\nCost this run: ${self.cost:.2f}"
 
+    def where(self):
+        if len(self.workspaces) == 1:
+            name, path = next(iter(self.workspaces.items()))
+            return f"`{name}` ({path})"
+        return "workspaces " + ", ".join(f"`{name}`" for name in sorted(self.workspaces))
+
     def serve(self):
         saved = self.restore()
         if self.args.after == "state":
@@ -709,7 +717,7 @@ class Relay:
             job = self.interrupted
             self.post(job["channel"], f"🤖 *Interrupted* · {job['title']}. The relay restarted while it ran. Files it changed are left as they are. Send it again to retry.", job["thread"])
             self.interrupted = None
-        self.post(self.home, f"🤖 Listening until {until}. Send a task, or `stop` to end.")
+        self.post(self.home, f"🤖 Listening in {self.where()} until {until}. Send a task, or `stop` to end.")
         log(f"listening until {until}, checking every {self.args.interval}s")
         failures = 0
         while not self.stopping and (time.time() < self.end or self.running):
@@ -728,8 +736,35 @@ class Relay:
         log("ended")
 
 
+def hold_lock(workspace):
+    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    handle = open(LOCK_PATH, "a+")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.seek(0)
+        holder = handle.read().strip() or "another process"
+        handle.close()
+        return None, holder
+    handle.seek(0)
+    handle.truncate()
+    handle.write(f"pid {os.getpid()} in {workspace}")
+    handle.flush()
+    return handle, None
+
+
 def cmd_serve(args):
     cfg = slack.load_config()
+    if args.workspace:
+        path = Path(args.workspace).expanduser().resolve()
+        if not path.is_dir():
+            print(f"relay: workspace not found: {path}", file=sys.stderr)
+            return 1
+        cfg["workspaces"] = {path.name: str(path)}
+    lock, holder = hold_lock(args.workspace or "configured workspaces")
+    if lock is None:
+        print(f"relay: another relay is already running ({holder}). Stop it first, so Slack gets one answer per message.", file=sys.stderr)
+        return 1
     relay = Relay(cfg, load_extra_config(), args)
 
     def on_signal(signum, frame):
@@ -784,6 +819,7 @@ def build_parser():
     serve.add_argument("--hours", type=float, default=8)
     serve.add_argument("--after", default="state")
     serve.add_argument("--interval", type=int, default=120)
+    serve.add_argument("--workspace")
     trial = sub.add_parser("try")
     trial.add_argument("--workspace", required=True)
     trial.add_argument("--text", required=True)
