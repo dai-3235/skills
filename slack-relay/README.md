@@ -54,10 +54,33 @@ Plain-word commands: `status`, `cancel`, `stop`. Slack's message box reserves a 
 `relay-on` runs `scripts/relay.py`, a small Python program that uses no Claude tokens while it waits.
 
 - It checks Slack every 2 minutes.
-- It answers `status`, `cancel` and `stop` itself.
-- For each task, it posts `🤖 On it`, then starts a fresh `claude -p` run in that workspace. The run gets only the task and the last 12 messages of the conversation from the past 6 hours. Older history is ignored, so a run's context stays small however long the relay has been up.
-- It posts the run's final message back to Slack.
+- It answers `status`, `cancel`, `new` and `stop` itself.
+- For each task, it posts `🤖 On it`, then starts a `claude -p` run in that workspace and posts the run's final message back to Slack.
 - Tasks run one at a time. Tasks that arrive meanwhile are queued.
+
+Claude runs only while it works on a task, so an idle relay costs nothing.
+
+### Your rules and skills
+
+Each run follows the same setup as a Claude Code session you start yourself in that workspace:
+
+- **Instructions:** `~/.claude/CLAUDE.md`, then every `CLAUDE.md`, `.claude/CLAUDE.md` and `CLAUDE.local.md` from the top of the disk down to the workspace, with their `@file` imports.
+- **Memory:** the workspace's `MEMORY.md` index from `~/.claude/projects/`. The run can read and save memory files there.
+- **Skills:** the plugins enabled in your user and project settings, your skills in `~/.claude/skills`, and the project's `.claude/skills`. User and project skills appear as `user:<name>` and `project:<name>`.
+
+The relay reads these files fresh for every run, so an edit applies to the next task. The relay's own rules come last. Where your instructions conflict with them, for example a rule that says to push after committing, the relay's rules win and the push still waits for your yes. Set `"load_user_setup": false` to run without any of it.
+
+### Conversation memory
+
+Tasks in the same conversation, meaning the DM or one thread, continue the same Claude session in the same workspace. A run remembers the earlier tasks and replies in full. Claude Code compresses old turns on its own when the session grows.
+
+A run starts fresh, with only the last 12 messages from the past 6 hours of Slack as context, when:
+
+- the last task in that conversation was more than 6 hours ago,
+- the task is for a different workspace,
+- the session has grown past `fresh_after_tokens`,
+- the last run failed, or
+- you send `new`.
 
 When a run needs a choice, it ends with a Decision question. Your reply resumes that same run. A run can't ask you anything mid-task.
 
@@ -67,15 +90,17 @@ Optional keys in `config.json`:
 |-----|---------|---------|
 | `max_budget_usd` | `5` | Spending cap per run |
 | `task_timeout_minutes` | `60` | A run is stopped after this long |
-| `context_messages` | `12` | Recent messages a new run sees |
-| `context_hours` | `6` | How far back those messages may go |
-| `model` | Claude Code's default | Model for the runs |
-| `tools` | Read, Glob, Grep, Edit, Write, NotebookEdit, WebSearch, TodoWrite, Bash | Built-in tools a run has. Add `WebFetch` for research that reads pages |
+| `context_messages` | `12` | Recent messages a fresh run sees |
+| `context_hours` | `6` | How far back those messages may go, and how long a conversation is continued |
+| `fresh_after_tokens` | `150000` | Start a fresh session once a conversation's context is this large |
+| `load_user_setup` | `true` | Load your CLAUDE.md files, memory, plugins and skills into each run |
+| `model` | the `model` in your user settings | Model for the runs |
+| `tools` | Read, Glob, Grep, Edit, Write, NotebookEdit, WebSearch, TodoWrite, Skill, Bash | Built-in tools a run has. Add `WebFetch` for research that reads pages |
 | `extra_allowed_tools` | none | More tool rules the runs may use, e.g. `"Bash(make lint:*)"` |
 | `allowed_tools` | built-in list | Replaces the built-in read, edit and test rules |
 | `claude` | `claude` | Path to the Claude Code CLI |
 
-The relay saves its cursor, queue and pending questions in `~/.config/slack-relay/state.json`.
+The relay saves its cursor, queue, pending questions and conversations in `~/.config/slack-relay/state.json`.
 
 To check a task without Slack:
 
@@ -100,13 +125,13 @@ A Slack message here can make the agent run commands on your laptop. Safeguards:
 - Allowlist of user IDs and channel IDs. Everyone else is dropped before the agent sees them.
 - Tasks run only in configured `workspaces`.
 - Each run uses Claude Code's `--restricted` mode with `--strict-mcp-config`:
-  - It loads none of your settings files, so it doesn't inherit their allow rules.
-  - Its file tools can't reach outside the workspace.
+  - It loads none of your settings files, so it doesn't inherit their allow rules or hooks. The relay passes in only your instructions, memory, enabled plugins and model.
+  - Its file tools can't reach outside the workspace. The exceptions are the workspace's memory folder, which it can also write, and the plugin and skill folders, which it can only read.
   - It can't write git hooks or settings files.
   - It gets no MCP connectors (mail, drive, calendar).
 - Each run may read, edit, commit and run tests in its workspace. Anything not on its allow list is denied, because no one is at the terminal to approve it.
 - Tests run real code, and that code isn't sandboxed. Only point workspaces at repos you trust.
-- `git push`, opening or merging PRs, deletes, `sudo` and installs are always denied. When a run needs one, it stops and asks with `Reply yes to run it`. Your `yes` resumes the run with that one exact command allowed, nothing broader.
+- `git push`, opening or merging PRs, deletes, `sudo` and installs are always denied. When a run needs one, it stops and asks with `Reply yes to run it`. Your `yes` resumes the run with that one exact command allowed, nothing broader. The approval ends with that run: the next task in the same conversation has to ask again.
 - The relay, not the run, posts to Slack, and only to the channel the task came from.
 - Slack messages are not end-to-end encrypted. Don't put secrets or customer data in them.
 - Keep the workspace private. Don't invite people you wouldn't trust to read your task history.
