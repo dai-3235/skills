@@ -258,7 +258,7 @@ def configure(relay, extra):
     relay.timeout = int(extra.get("task_timeout_minutes", 60)) * 60
     relay.context_messages = int(extra.get("context_messages", 12))
     relay.context_hours = float(extra.get("context_hours", 6))
-    relay.fresh_after_tokens = int(extra.get("fresh_after_tokens", 150000))
+    relay.fresh_after_tokens = int(extra.get("fresh_after_tokens", 60000))
 
 
 class Relay:

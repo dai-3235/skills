@@ -72,7 +72,7 @@ The relay reads these files fresh for every run, so an edit applies to the next 
 
 ### Conversation memory
 
-Tasks in the same conversation, meaning the DM or one thread, continue the same Claude session in the same workspace. A run remembers the earlier tasks and replies in full. Claude Code compresses old turns on its own when the session grows.
+Tasks in the same conversation, meaning the DM or one thread, continue the same Claude session in the same workspace. A run remembers the earlier tasks and replies in full.
 
 A run starts fresh, with only the last 12 messages from the past 6 hours of Slack as context, when:
 
@@ -92,7 +92,7 @@ Optional keys in `config.json`:
 | `task_timeout_minutes` | `60` | A run is stopped after this long |
 | `context_messages` | `12` | Recent messages a fresh run sees |
 | `context_hours` | `6` | How far back those messages may go, and how long a conversation is continued |
-| `fresh_after_tokens` | `150000` | Start a fresh session once a conversation's context is this large |
+| `fresh_after_tokens` | `60000` | Start a fresh session once a conversation's context is this large |
 | `load_user_setup` | `true` | Load your CLAUDE.md files, memory, plugins and skills into each run |
 | `model` | the `model` in your user settings | Model for the runs |
 | `tools` | Read, Glob, Grep, Edit, Write, NotebookEdit, WebSearch, TodoWrite, Skill, Bash | Built-in tools a run has. Add `WebFetch` for research that reads pages |
