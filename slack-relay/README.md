@@ -153,7 +153,7 @@ A Slack message here can make the agent run commands on your laptop. Safeguards:
 ## Limits
 
 - The laptop must stay awake and online. If Slack is slow or blocked from your network, the relay retries and then stops with an error.
-- Replies arrive up to 2 minutes after you send a message, plus the run's own time.
+- Replies arrive up to 2 minutes after you send a message with `relay-on`, or 1 minute with `dispatch`, plus the run's own time.
 - Text only. Files and images are ignored for now.
 - Android phones without Google services may not get reliable push notifications.
 - Free workspaces keep 90 days of history.
