@@ -1,6 +1,6 @@
 ---
 name: dispatch
-description: Listen to the user's Slack app (DM or channel) for tasks sent from their phone — coding, testing, writing docs, research — do the work in this session, and report results back to Slack. Use when the user says they are going away, asks to take tasks from Slack, or starts the session with relay-on.
+description: Listen to the user's Slack app (DM or channel) for tasks sent from their phone — coding, testing, writing docs, research — do the work in this session, and report results back to Slack. Use when the user asks to take tasks from Slack inside this open session. For unattended use, `relay-on` runs the cheaper standalone relay (`scripts/relay.py`) instead.
 ---
 
 # Dispatch tasks from Slack
@@ -14,7 +14,7 @@ Setup (app, token, allowlist, workspaces) is in `<plugin dir>/README.md`.
 ## Start
 
 1. Run `slack.py whoami`. If it returns `error`, tell the user in the terminal what failed and stop.
-2. Run `caffeinate -dims -t <seconds>` as a background command, unless `relay-on` already started it.
+2. Run `caffeinate -dims -t <seconds>` as a background command.
 3. Post the start note:
    `🤖 Listening until <local time>. Send a task, or /stop to end.`
 

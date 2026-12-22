@@ -2,7 +2,7 @@
 set -euo pipefail
 
 hours="${1:-8}"
-catch_up="${2:-}"
+after="${2:-state}"
 plugin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 for tool in python3 claude caffeinate; do
@@ -14,14 +14,6 @@ if ! python3 -I "$plugin_dir/scripts/slack.py" whoami >/dev/null; then
   exit 1
 fi
 
-if [[ -n "$catch_up" ]]; then
-  start="Catch up on messages from the last ${catch_up} first (--after ${catch_up}), then keep listening."
-else
-  start="Start listening from now (--after now)."
-fi
-
-prompt="Use the slack-relay:dispatch skill for ${hours} hours. ${start}"
-
 echo "Slack OK. Listening for ${hours}h. Keep this window open."
 caffeinate -dims -w $$ &
-exec claude --name slack-relay "$prompt"
+exec python3 -I "$plugin_dir/scripts/relay.py" serve --hours "$hours" --after "$after"

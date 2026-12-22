@@ -1,6 +1,6 @@
 {
   "name": "slack-relay",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Drive Claude Code from your phone through a Slack app (DM or channel) — assign coding, testing, docs and research tasks, get results back, and answer the agent's decisions while you are away",
   "author": {
     "name": "daizhixia3235"
