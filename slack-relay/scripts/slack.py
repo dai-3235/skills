@@ -97,9 +97,10 @@ def now_ts():
 def parse_cursor(value):
     if value == "now":
         return now_ts()
-    hours = re.fullmatch(r"(\d+)h", value)
-    if hours:
-        return f"{time.time() - int(hours.group(1)) * 3600:.6f}"
+    span = re.fullmatch(r"(\d+)([hm])", value)
+    if span:
+        seconds = int(span.group(1)) * (3600 if span.group(2) == "h" else 60)
+        return f"{time.time() - seconds:.6f}"
     Decimal(value)
     return value
 
