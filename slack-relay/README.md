@@ -115,6 +115,14 @@ python3 -I <plugin dir>/scripts/relay.py try --workspace ~/work/api --text "run 
 
 The `dispatch` skill still works for running the relay inside an open Claude Code session. That session re-reads its whole history on every wake-up, so it costs far more tokens than `relay-on`.
 
+`dispatch` reports cost too: each Done message ends with the task's cost, and the end summary gives `Cost this run`. Both come from `slack.py cost`, which reads the session's Claude Code transcript and prices its token usage at API rates:
+
+```bash
+python3 -I <plugin dir>/scripts/slack.py cost --since <Slack ts or ISO time> [--until <time>] [--transcript <file.jsonl>]
+```
+
+Without `--transcript` it reads the newest transcript of the current directory's project. The figure is an estimate, like `/cost`. Prices are in `PRICES` in `slack.py`; a model it doesn't know is listed under `unknownModels` rather than counted as free.
+
 ## Channels (group use)
 
 1. Create a channel, invite the app (`/invite @Claude Relay`).
@@ -145,7 +153,7 @@ A Slack message here can make the agent run commands on your laptop. Safeguards:
 ## Limits
 
 - The laptop must stay awake and online. If Slack is slow or blocked from your network, the relay retries and then stops with an error.
-- Replies arrive up to 2 minutes after you send a message, plus the run's own time.
+- Replies arrive up to 2 minutes after you send a message with `relay-on`, or 1 minute with `dispatch`, plus the run's own time.
 - Text only. Files and images are ignored for now.
 - Android phones without Google services may not get reliable push notifications.
 - Free workspaces keep 90 days of history.
