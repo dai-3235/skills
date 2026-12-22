@@ -14,6 +14,12 @@ if ! python3 -I "$plugin_dir/scripts/slack.py" whoami >/dev/null; then
   exit 1
 fi
 
-echo "Slack OK. Listening for ${hours}h. Keep this window open."
+workspace="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+if [ "$workspace" = "$HOME" ] || [ "$workspace" = "/" ]; then
+  echo "relay-on: run it from inside the repo the tasks are for, not from $workspace" >&2
+  exit 1
+fi
+
+echo "Slack OK. Listening in $workspace for ${hours}h. Keep this window open; Ctrl-C stops it."
 caffeinate -dims -w $$ &
-exec python3 -I "$plugin_dir/scripts/relay.py" serve --hours "$hours" --after "$after"
+exec python3 -I "$plugin_dir/scripts/relay.py" serve --hours "$hours" --after "$after" --workspace "$workspace"
